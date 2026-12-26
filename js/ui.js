@@ -131,7 +131,7 @@ const views = {
       } else {
         foot.replaceChildren(
           h('p', { class: 'note', role: 'status' },
-            { write: '수업을 쓰고 있어요. 보통 1~2분 걸려요.', check: '수업을 다 쓰고 틀린 곳이 없는지 살피고 있어요.' }[j?.step] || '수업 준비를 기다리고 있어요.', retryText(j?.retry)),
+            { write: '수업을 쓰고 있어요. 보통 2~4분 걸려요.', check: '수업을 다 쓰고 틀린 곳이 없는지 살피고 있어요.' }[j?.step] || '수업 준비를 기다리고 있어요.', retryText(j?.retry)),
           h('button', { type: 'button', class: 'btn', disabled: true }, '수업 준비 중'));
       }
     };
@@ -259,7 +259,7 @@ function home() {
       hero && h('a', { class: 'btn', href: `#read/${at(next)}` }, `${next.sec + 1}구간 이어 읽기`)),
     h('div', { class: 'scroll list' },
       ready.length ? [
-        h('p', { class: 'note left' }, eng.left() ? `오늘 ${eng.left()}구간 더 준비할 수 있어요` : `오늘 준비할 수 있는 구간을 다 썼어요. ${clock(nextReset())}부터 다시 돼요.`),
+        h('p', { class: 'note left' }, eng.left() ? `오늘 최대 ${eng.left()}구간 더 준비할 수 있어요` : `오늘 준비할 수 있는 구간을 다 썼어요. ${clock(nextReset())}부터 다시 돼요.`),
         [...ready].reverse().map((p) => h('details', { open: p.id === openAt }, h('summary', null, pageName(p), icon('down')),
           h('ol', null, p.sections.map((s, i) => sectionRow(p, s, i, next))))),
       ] : h('div', { class: 'empty' }, h('h2', null, '첫 페이지를 올려 주세요'),

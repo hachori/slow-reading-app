@@ -70,12 +70,19 @@ const setUsed = (count) => saveSettings({ usage: { day: quotaDay(), count } });
 
 async function askTeacher(parts, schema, onRetry) {
   try {
-    const out = await askJson({ key: state.settings.key, model: TEACHER, parts, schema, onRetry });
-    await setUsed(used() + 1);
-    return out;
+    return await askJson({
+      key: state.settings.key,
+      model: TEACHER,
+      parts,
+      schema,
+      onSent: () => setUsed(used() + 1),
+      onRetry: (kind) => {
+        if (used() >= DAILY_LIMIT) throw new ApiError('day');
+        onRetry(kind);
+      },
+    });
   } catch (e) {
     if (e.kind === 'day') await setUsed(DAILY_LIMIT);
-    if (e.kind === 'bad' || e.kind === 'blocked') await setUsed(used() + 1);
     throw e;
   }
 }
@@ -167,12 +174,12 @@ export const job = (pageId, sec) => state.jobs[sec === undefined ? pageId : sect
 const queue = [];
 let working = false;
 
-// 지금 구간과 다음 구간만 만든다.
-export function prepareAhead() {
+// 지금 구간과 다음 구간만 만든다. retry면 전에 실패한 구간도 다시 만든다.
+export function prepareAhead(retry = false) {
   const now = nextUp();
   if (!now) return;
   const soon = after(now.page, now.sec);
-  for (const at of [now, soon]) if (at) prepare(at.page, at.sec);
+  for (const at of [now, soon]) if (at) prepare(at.page, at.sec, retry);
 }
 
 export function prepare(pageId, sec, retry = false) {
@@ -280,7 +287,7 @@ export async function finish(pageId, sec) {
     const next = nextUp();
     if (next) await saveBook({ current: next });
   }
-  prepareAhead();
+  prepareAhead(true);
   changed();
 }
 

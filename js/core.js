@@ -147,7 +147,10 @@ export function checkLesson(raw) {
   };
 }
 
-// 감수에서 받은 고칠 문장을 넣는다. 수업 전체에서 정확히 한 번 나올 때만 바꾼다.
+// 감수에서 받은 고칠 문장을 넣는다. 같은 문장이 여러 곳에 있으면 모두 바꾼다.
+// 짧은 말은 엉뚱한 곳까지 바꿀 수 있어서 한 번만 나올 때 바꾼다.
+const LONG = 15;
+
 export function applyEdits(lesson, edits) {
   const next = structuredClone(lesson);
   const slots = [];
@@ -164,9 +167,8 @@ export function applyEdits(lesson, edits) {
     const find = String(edit.find || '').trim();
     const hits = find ? slots.filter(([o, k]) => o[k].includes(find)) : [];
     const count = hits.reduce((n, [o, k]) => n + o[k].split(find).length - 1, 0);
-    if (count !== 1 || !edit.replace) { skipped.push(edit); continue; }
-    const [o, k] = hits[0];
-    o[k] = o[k].replace(find, () => String(edit.replace).trim());
+    if (!count || !edit.replace || (count > 1 && find.length < LONG)) { skipped.push(edit); continue; }
+    for (const [o, k] of hits) o[k] = o[k].replaceAll(find, () => String(edit.replace).trim());
     applied.push(edit);
   }
   return { lesson: next, applied, skipped };

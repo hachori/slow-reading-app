@@ -4,7 +4,8 @@ export const READER = 'gemini-3.5-flash-lite';
 export const TEACHER = 'gemini-helium';
 
 const IDLE_MS = 120e3;
-const BUSY_WAITS = [5e3, 15e3, 40e3];
+// 실패한 요청도 하루 한도에서 빠지므로 띄엄띄엄 두 번만 다시 한다.
+const BUSY_WAITS = [20e3, 90e3];
 
 export class ApiError extends Error {
   constructor(kind, detail = '') { super(`${kind}: ${detail}`); this.kind = kind; }
@@ -14,10 +15,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 생각하는 동안에도 글이 조금씩 오도록 스트리밍으로 받는다.
 // 아이폰 사파리는 오랫동안 아무것도 오지 않는 연결을 끊는다.
-export async function askJson({ key, model, parts, schema, onRetry }) {
+// onSent: 구글이 요청을 받았을 때(혼잡 오류 포함), onRetry: 다시 시도하기 전에 불린다.
+export async function askJson({ key, model, parts, schema, onSent, onRetry, pause = sleep }) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await askOnce({ key, model, parts, schema });
+      return await askOnce({ key, model, parts, schema, onSent });
     } catch (e) {
       const wait = {
         busy: BUSY_WAITS[attempt],
@@ -27,12 +29,12 @@ export async function askJson({ key, model, parts, schema, onRetry }) {
       }[e.kind];
       if (!wait) throw e;
       onRetry?.(e.kind);
-      await sleep(wait);
+      await pause(wait);
     }
   }
 }
 
-async function askOnce({ key, model, parts, schema }) {
+async function askOnce({ key, model, parts, schema, onSent }) {
   const ctrl = new AbortController();
   let timer;
   const alive = () => { clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), IDLE_MS); };
@@ -56,6 +58,7 @@ async function askOnce({ key, model, parts, schema }) {
     } catch (e) {
       throw new ApiError(ctrl.signal.aborted ? 'busy' : 'offline', e.message);
     }
+    if (res.ok || res.status >= 500) onSent?.();
     if (!res.ok) throw await readError(res);
 
     let text = '';
