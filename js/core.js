@@ -35,6 +35,8 @@ export function normalizePage(raw) {
   if (!ok) sections = splitEvenly(0, sentences.length - 1);
   else sections = sections.flatMap((s) => (s.to - s.from + 1 > MAX_SECTION ? splitEvenly(s.from, s.to) : [s]));
 
+  keepQuotes(sentences, sections);
+
   return {
     sentences,
     sections,
@@ -42,6 +44,29 @@ export function normalizePage(raw) {
     endsMid: !!raw.endsMidSentence,
     summary: String(raw.summary || '').trim(),
   };
+}
+
+// 한 사람의 말이 따옴표 중간에서 두 구간으로 갈라지면 경계를 옮긴다.
+// 앞 구간에 붙이거나, 안 되면 뒤 구간으로 넘긴다. 둘 다 너무 길어지면 그대로 둔다.
+function keepQuotes(sentences, sections) {
+  const openAfter = []; // 문장이 끝났을 때 따옴표가 열려 있는가
+  let open = false;
+  for (const s of sentences) {
+    if (s.newParagraph) open = false;
+    for (const ch of s.text) open = ch === '“' ? true : ch === '”' ? false : ch === '"' ? !open : open;
+    openAfter.push(open);
+  }
+  const inside = (i) => !sentences[i].newParagraph && openAfter[i - 1];
+  for (let i = 1; i < sections.length; i++) {
+    const [a, b] = [sections[i - 1], sections[i]];
+    if (!inside(b.from)) continue;
+    let end = b.from;
+    while (end < b.to && inside(end + 1)) end += 1;
+    let start = b.from - 1;
+    while (start > a.from && inside(start)) start -= 1;
+    if (end < b.to && end - a.from < MAX_SECTION) { a.to = end; b.from = end + 1; }
+    else if (start > a.from && b.to - start < MAX_SECTION) { a.to = start - 1; b.from = start; }
+  }
 }
 
 function splitEvenly(from, to) {
